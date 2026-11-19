@@ -1,0 +1,9 @@
+#include <fstream>
+#include <string>
+
+class mmcode
+{
+ public:
+  std::string file_path;
+  
+};
