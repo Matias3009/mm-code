@@ -1,6 +1,5 @@
 #pragma once
 
-#include <fstream>
 #include <charconv>
 #include <cstddef>
 #include <fstream>
@@ -12,18 +11,19 @@
 #include <iostream>
 #include <unordered_map>
 #include <array>
+#include <functional>
 
 #define CHAR_SPACE " \t\n\r\f\v"
 
-constexpr int MAX_CHAR_LINE = 256;
 constexpr char  MMCODE_COMMENT_CHAR = '#';
+constexpr std::size_t MMCODE_ARGS = 8;
 
 enum class op : int {MOV, ADD, SUB, MUL, DIV, SHL, SHR, AND, AOR, CMP, COUNT};
 constexpr int MODE_R = 1;
 constexpr int MODE_L = 2;
 constexpr int BINARY_END = static_cast<int>(op::COUNT)*4;
 
-enum special_op : int {GOTO_TAG = BINARY_END, JUMP_CMP};
+enum special_op : int {GOTO_TAG = BINARY_END, JUMP_CMP, CALL_FUN};
 enum cond : int {EQ, NE, LT, GT, LE, GE};
 
 
@@ -31,8 +31,10 @@ template <typename T, std::size_t N>
 class mmcode
 {
   static_assert(std::is_integral_v<T>, "T must be an integral type!");
+  static_assert(N > MMCODE_ARGS +2, "N is too small!");
   
 public:
+  using native_fn = std::function<void(mmcode<T,N>&)>;
   // ()
   // Create an mmcode object.
   mmcode();
@@ -41,12 +43,18 @@ public:
   // the code can access
   std::array<T, N> memory;
 
+  std::size_t args_base = N - MMCODE_ARGS;
+
   // (file_name)
   // Initialize the object with a filename and
   // "compiles" it.
   bool initialize(std::string filename);
 
   bool run_code();
+
+  bool register_fun(const std::string& name, native_fn fn);
+  T& arg(std::size_t i);
+  void halt();
 
   template <typename I>
   T& at(I addr);
@@ -56,15 +64,13 @@ private:
 
   bool flag_zero = false;
   bool flag_borr = false;
+  bool halted_ = false;
 
   std::size_t now_ = 0;
   std::size_t end_ = 0;
   
-  std::size_t start_ = 0;
-  std::size_t run_now_ = 0;
-  std::size_t start_call_args_ = 100;
-
-  std::array<void (*)(mmcode<T,N>&), 20> funs_;
+  std::vector<native_fn> funs_;
+  std::unordered_map<std::string, std::size_t> fun_names;
   
   std::unordered_map<std::string, std::string> var_names;
   std::unordered_map<std::string, std::size_t> tag_names;
@@ -72,17 +78,17 @@ private:
   
   // (stream_file)
   // Converts the text to objects.
-  bool compile(std::ifstream* stream);
+  bool compile(std::istream& stream);
   
   // (string*)
   // Removes whitespaces in front and back of the string.
-  void trim(std::string* str);
+  void trim(std::string& str);
 
   // (string&, vector-string&)
   // Separates by spaces.
   void separator(const std::string& str, std::vector<std::string>& vec);
 
-  bool convert_line(char line[MAX_CHAR_LINE], int line_c);
+  bool convert_line(std::string line, int line_c);
 
   // (string, line)
   // Display error in the specific line
@@ -90,8 +96,10 @@ private:
 
   // (string)
   // Changes the variable names with the address
-  bool var_bind(std::vector<std::string>& vec);
+  bool var_bind(std::vector<std::string>& vec, int line);
 
+  bool res_name(const std::vector<std::string>& vec, int line);
+  
   bool handle_tags();
   
   bool is_number(std::string g);

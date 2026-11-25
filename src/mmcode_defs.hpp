@@ -15,70 +15,85 @@ bool mmcode<T,N>::initialize(std::string filename)
   if (!code_file.is_open())
     return false;
 
-  return compile(&code_file);
+  return compile(code_file);
 }
 
 template <typename T, std::size_t N>
-bool mmcode<T,N>::compile(std::ifstream* stream)
+bool mmcode<T,N>::register_fun(const std::string& name, native_fn fn)
 {
-  char line[MAX_CHAR_LINE];
-  int line_count = 0;
-  
-  while (stream->good())
-    {
-      stream->getline(line, MAX_CHAR_LINE);
-
-      line_count++;
-      
-      if (!convert_line(line, line_count))
-	continue;         
-    }
-
-  handle_tags();
-
+  if (fun_names.contains(name))
+    return false;
+  fun_names[name] = funs_.size();
+  funs_.push_back(std::move(fn));
   return true;
 }
 
 template <typename T, std::size_t N>
-bool mmcode<T,N>::convert_line(char line[MAX_CHAR_LINE], int line_c)
+bool mmcode<T,N>::compile(std::istream& stream)
 {
-  std::string str_line(line);
-  trim(&str_line);
+  for (std::size_t i = 0; i < MMCODE_ARGS; i++)
+    var_names["arg"+std::to_string(i)] = std::to_string(args_base + i);
+
+  std::string line;
+  int line_count = 0;
+  bool is_ok = true;
   
-  if (str_line.size() == 0)
-    return false;
+  while (std::getline(stream, line))
+    {
+      line_count++;
+      
+      is_ok &= convert_line(line, line_count);
+    }
 
-  std::vector<std::string> vec;
-  separator(str_line, vec);
+  is_ok &= handle_tags();
 
-  // If comment
-  if (vec.at(0)[0] == MMCODE_COMMENT_CHAR)
-    return false;
-
-  for (auto& l : vec) //sacar luego
-    std::cout << l;
-  std::cout << '\n';
-
-  if (var_bind(vec))
-    return false;
-
-  return to_memory(vec, line_c);
+  var_names.clear();
+  tag_names.clear();
+  blind_tags.clear();
+  
+  is_loaded = true;
+  
+  return is_ok;
 }
 
 template <typename T, std::size_t N>
-void mmcode<T,N>::trim(std::string* str)
+bool mmcode<T,N>::convert_line(std::string line, int line_c)
 {
-  size_t end = str->find_last_not_of(CHAR_SPACE);
+  if (auto p = line.find(MMCODE_COMMENT_CHAR); p != std::string::npos)
+    line.erase(p);
+  
+  trim(line);
+  
+  if (line.empty())
+    return true;
+
+  std::vector<std::string> vec;
+  vec.reserve(3);
+  
+  separator(line, vec);
+
+  if (vec.empty())
+    return true;
+
+  if (vec[0] == "res")
+    return res_name(vec, line_c);
+  
+  return var_bind(vec, line_c) && to_memory(vec, line_c);
+}
+
+template <typename T, std::size_t N>
+void mmcode<T,N>::trim(std::string& str)
+{
+  size_t end = str.find_last_not_of(CHAR_SPACE);
   if (end == std::string::npos)
     {
-      str->clear();
+      str.clear();
       return;
     }
 
-  str->erase(end+1);
+  str.erase(end+1);
 
-  end = str->find_first_not_of(CHAR_SPACE);
-  str->erase(0, end);
+  str.erase(0, str.find_first_not_of(CHAR_SPACE));
   
   return;
 }
@@ -145,117 +160,45 @@ T& mmcode<T,N>::at(I addr)
 }
 
 template <typename T, std::size_t N>
-bool mmcode<T,N>::var_bind(std::vector<std::string>& vec)
+bool mmcode<T,N>::res_name(const std::vector<std::string>& vec, int line)
 {
-  if (vec.at(0) == "res")
-    {
-      if (vec.size() < 3)
-	{
-	  error_print("Not enough arguments in defined name.", -1);
-	  return true;
-	}
-      if (vec.at(1)[0] == '$' || vec.at(1)[0] == '*')
-	{
-	  error_print("Do not use symbols ($ *) to defined names.", -1);
-	  return true;
-	}
-      if (vec.at(2)[0] == '$' || vec.at(2)[0] == '*')
-	{
-	  error_print("The argument in a name definition must be an address.",-1);
-	  return true;
-	}
-      if (!is_number(vec.at(2)))
-	{
-	  error_print("Not a valid address as argument.", -1);
-	  return true;
-	}
-      if (is_number(vec.at(1)))
-	{
-	  error_print("Name cannot be a number.", -1);
-	  return true;
-	}
-      var_names[vec.at(1)] = vec.at(2);
-      return true;
-    }
+  if (vec.size()!=3)
+    return error_print("res need 2 arguments: res name address!", line);
+  if (vec[1][0] == '$' || vec[1][0] == '*')
+    return error_print("Do not use symbols ($ or *) in name definitions", line);
+  if (is_number(vec[1]))
+    return error_print("Name cannot be a number!", line);
+  if (!is_number(vec[2]) || vec[2][0]=='-')
+    return error_print("Not a valid address: "+vec[2], line);
+  if (var_names.contains(vec[1]))
+    return error_print("Name already defined: "+vec[1], line);
 
-  if (vec.size() < 3)
-    {
-      return false;
-    }
-  
-  std::string substr1;
-  std::string substr2;
-  bool L = false;
-  bool R = false;
-  bool fineL = true;
-  bool fineR = true;
-  
-  if (vec.at(1)[0] == '$' || vec.at(1)[0] == '*')
-    {
-      substr1 = vec.at(1).substr(1);
-      L = true;
-    }
-  else
-    {
-      substr1 = vec.at(1);
-    }
-  if (vec.at(2)[0] == '$' || vec.at(2)[0] == '*')
-    {
-      substr2 = vec.at(2).substr(1);
-      R = true;
-    }
-  else
-    {
-      substr2 = vec.at(2);
-    }
+  var_names[vec[1]] = vec[2];
+  return true;
+}
 
-  if (substr1.front() == '[' && substr1.back() == ']')
-    {
-      substr1.erase(substr1.begin());
-      substr1.erase(substr1.end()-1);
-    }
-  else
-    fineL = false;
+template <typename T, std::size_t N>
+bool mmcode<T,N>::var_bind(std::vector<std::string>& vec, int line)
+{
 
-  if (substr2.front() == '[' && substr2.back() == ']')
+  for (std::size_t i = 1; i < vec.size(); i++)
     {
-      substr2.erase(substr2.begin());
-      substr2.erase(substr2.end()-1);
-    }
-  else
-    fineR = false;
-  
-  if (fineL)
-    {  
-      if (var_names.contains(substr1))
+      std::string& s = vec[i];
+      const std::size_t p = (!s.empty() && (s[0] == '$' || s[0] == '*'))
+	? 1 : 0;
+      if (s.size() < p +2 || s[p] != '[' || s.back() != ']')
+	continue;
+
+      const std::string name = s.substr(p+1, s.size() -p -2);
+      auto it = var_names.find(name);
+      if (it == var_names.end())
 	{
-	  if (L)
-	    vec.at(1) = vec.at(1).front()+var_names[substr1];
-	  else
-	    vec.at(1) = var_names[substr1];
+	  return error_print("Name not defined: "+name, line);
 	}
-      else
-	{
-	  error_print("Name: "+substr1+" not defined (yet?).", -1);
-	}
+      s = s.substr(0, p) + it->second;
     }
   
-  if (fineR)
-    {
-      if (var_names.contains(substr2))
-	{
-	  if (R)
-	    vec.at(2) = vec.at(2).front()+var_names[substr2];
-	  else
-	    vec.at(2) = var_names[substr2];
-	}
-      else
-	{
-	  error_print("Name: "+substr2+" not defined (yet?).", -1);
-	}
-    }
-  
-  return false;
+  return true;
 }
 
 template <typename T, std::size_t N>
@@ -274,13 +217,28 @@ bool mmcode<T,N>::handle_tags()
 	memory[p] = static_cast<T>(it->second);
     }
   end_ = now_;
+
+  if (args_base > N - MMCODE_ARGS)
+    is_ok = error_print("args_base leaves no space for the arguments cells!", -1);
+  else if (!funs_.empty() && args_base < end_)
+    error_print("WARNING: the program overlaps the arg area!", -1);
+
+  for (const auto& [name, addr] : var_names)
+    {
+      std::size_t a = 0;
+      std::from_chars(addr.data(), addr.data()+addr.size(), a);
+      if (a < end_)
+	error_print("WARNING: the var "+name+" points inside the program code", -1);
+    }
+  
   return is_ok;
 }
 
 template <typename T, std::size_t N>
 bool mmcode<T,N>::mem_w(T value, int line)
 {
-  if (now_ >= N) return error_print("Program doesnt fit in memory!", line);
+  if (now_ >= N-2)
+    return error_print("Program doesnt fit in memory!", line);
   memory[now_++] = value;
   return true;
 }
@@ -299,7 +257,7 @@ bool mmcode<T,N>::mem_wbinaries(op base, std::string_view dst, std::string_view 
   if (!dst.empty() && dst.front() == '$')
     return error_print("Dont use $ in the destination", line);
   if (!src.empty() && src.front() == '*')
-    return error_print("Dont use * in the destination", line);
+    return error_print("Dont use * in the source", line);
 
   if (!dst.empty() && dst.front() == '*')
     {
@@ -338,17 +296,17 @@ bool mmcode<T,N>::to_memory(std::vector<std::string>& vec, int line)
   if (auto it = binaries.find(com); it != binaries.end())
     {
       if (vec.size() != 3)
-	return error_print(com+" necesita 2 argumentos!", line);
+	return error_print(com+" it need 2 args!", line);
       return mem_wbinaries(it->second, vec[1], vec[2], line);
     }
 
   if (vec.size() != 2)
-    return error_print(com+" necesita 1 argumento!", line);
+    return error_print(com+" it need 1 arg!", line);
 
   if (com == "tag")
     {
       if (tag_names.contains(vec[1]))
-	return error_print("tag redefinido: "+vec[1], line);
+	return error_print("tag redefined: "+vec[1], line);
       tag_names[vec[1]] = now_;
       return true;
     }
@@ -359,6 +317,16 @@ bool mmcode<T,N>::to_memory(std::vector<std::string>& vec, int line)
   
   if (auto it = jumps.find(com); it != jumps.end())
     return mem_w(JUMP_CMP, line) && mem_w(it->second, line) && mem_wdest(vec[1], line);
+
+  if (com == "cll")
+    {
+      auto it = fun_names.find(vec[1]);
+      if (it == fun_names.end())
+	return error_print("Unknown function: "+vec[1]
+			   +" register it before initialize()", line);
+      return mem_w(CALL_FUN, line)
+	&& mem_w(static_cast<T>(it->second), line);
+    }
 
   return error_print("Unknown command: "+com, line);
 }
@@ -383,53 +351,78 @@ bool mmcode<T,N>::parse_n(std::string_view s, T& out, int line)
 {
   auto [p, ec] = std::from_chars(s.data(), s.data()+s.size(), out);
   if (s.empty() || ec != std::errc{} || p != s.data() +s.size())
-    return error_print("Numero no valido: " + std::string(s), line);
+    return error_print("Number not valid: " + std::string(s), line);
   return true;
 }
+
+#define MM_CASE(OPC, MODE, DST, SRC, ...) \
+  case static_cast<int>(OPC)*4 + (MODE):  \
+  {					  \
+    T& dst = DST;			  \
+    const T src = SRC;			  \
+    __VA_ARGS__;			  \
+    pc+=3;				  \
+    break;				  \
+  }
+
+#define MM_OP(OPC, ...)							\
+  MM_CASE(OPC,0,memory[memory[pc+1]], memory[memory[pc+2]], __VA_ARGS__)		\
+  MM_CASE(OPC,MODE_R,at(memory[pc+1]), memory[pc+2], __VA_ARGS__)	\
+  MM_CASE(OPC,MODE_L,at(at(memory[pc+1])), at(memory[pc+2]), __VA_ARGS__) \
+  MM_CASE(OPC,MODE_L|MODE_R,at(at(memory[pc+1])), memory[pc+2], __VA_ARGS__)
 
 template<typename T, std::size_t N>
 bool mmcode<T,N>::run_code()
 {
   std::size_t pc = 0;
   flag_zero = false;
-  flag_zero = false;
+  flag_borr = false;
+  halted_ = false;
   try
     {
       while (pc < end_)
 	{
-	  T word = memory[pc];
-
-	  if (word >= 0 && word < BINARY_END)
+	  switch (memory[pc])
 	    {
-	      const int base = word / 4;
-	      const int modo = word % 4;
-	      const T a = at(pc +1);
-	      const T b = at(pc +2);
+	        MM_OP(op::MOV, dst=src)
+		MM_OP(op::ADD, dst+=src)
+		MM_OP(op::SUB, dst-=src)
+		MM_OP(op::MUL, dst*=src)
+		MM_OP(op::DIV, if(src==0) throw std::runtime_error("zero_division!"); dst/=src)
+		MM_OP(op::SHL, dst<<=src)
+		MM_OP(op::SHR, dst>>=src)
+		MM_OP(op::AND, dst&=src)
+		MM_OP(op::AOR, dst|=src)
+	        MM_OP(op::CMP, flag_zero = (dst==src); flag_borr = (dst<src))
 
-	      T& dst = (modo & MODE_L)? at(at(a)) : at(a);
-	      const T src = (modo & MODE_R)? b : at(b);
-
-	      arith(static_cast<op>(base), dst, src);
-	      pc += 3;
-	      continue;	  
-	    }
-
-	  switch(word)
-	    {
 	    case GOTO_TAG:
-	      pc = static_cast<std::size_t>(at(pc+1));
-	      break;
+		  pc = static_cast<std::size_t>(memory[pc+1]);
+		break;
 	  
 	    case JUMP_CMP:
-	      pc = cmp_res(static_cast<cond>(at(pc+1)))
-		? static_cast<std::size_t>(at(pc+2))
+	      pc = cmp_res(static_cast<cond>(memory[pc+1]))
+		? static_cast<std::size_t>(memory[pc+2])
 		: pc +3;
 	      break;
+
+	    case CALL_FUN:
+	      {
+		const auto idx = static_cast<std::size_t>(memory[pc+1]);
+		if (idx >= funs_.size())
+		  throw std::runtime_error("Invalid function index!: "+std::to_string(idx));
+
+		pc += 2;
+		funs_[idx](*this);
+		if (halted_)
+		  return true;
+		break;
+	      }
 
 	    default:
 	      throw std::runtime_error("invalid opcode encountered: "+std::to_string(pc));
 	    }
-	}
+
+        }
     }
   catch (const std::exception& e)
     {
@@ -439,48 +432,8 @@ bool mmcode<T,N>::run_code()
   return true;
 }
 
-template <typename T, std::size_t N>
-inline void mmcode<T,N>::arith(op o, T& dst, const T& src)
-{
-  switch (o)
-    {
-    case op::MOV:
-      dst = src;
-      break;
-    case op::ADD:
-      dst += src;
-      break;
-    case op::SUB:
-      dst -= src;
-      break;
-    case op::MUL:
-      dst *= src;
-      break;
-    case op::DIV:
-      if (src==0)
-	throw std::runtime_error("zero division!");
-      dst /= src;
-      break;
-    case op::SHL:
-      dst <<= src;
-      break;
-    case op::SHR:
-      dst >>= src;
-      break;
-    case op::AND:
-      dst &= src;
-      break;
-    case op::AOR:
-      dst |= src;
-      break;
-    case op::CMP:
-      flag_zero = (dst == src);
-      flag_borr = (dst < src);      
-      break;
-    case op::COUNT:
-      break;
-    }
-}
+#undef MM_OP
+#undef MM_CASE
 
 template <typename T, std::size_t N>
 bool mmcode<T,N>::cmp_res(cond c) const
@@ -501,4 +454,16 @@ bool mmcode<T,N>::cmp_res(cond c) const
       return !flag_borr;
     }
   return false;
+}
+
+template <typename T, std::size_t N>
+T& mmcode<T,N>::arg(std::size_t i)
+{
+  return at(args_base + i);
+}
+
+template <typename T, std::size_t N>
+void mmcode<T,N>::halt()
+{
+  halted_ = true;
 }
