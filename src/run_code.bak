@@ -1,0 +1,355 @@
+
+template<typename T, std::size_t N>
+void mmcode<T,N>::run_code()
+{
+  static bool flag_zero = true;
+  static bool flag_borr = false;
+  static bool jumping = false;
+  static bool jumped = false;
+  run_now_ = start_;
+
+
+  
+  while(run_now_ < memory.size() && run_now_ < end_)
+    {
+      command com = static_cast<command>(memory[run_now_]);
+      
+      switch(com)
+	{
+	case command::COPY_MEM:
+	  run_now_++;
+	  memory[memory[run_now_]] = memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::COPY_RMEM:
+	  run_now_++;
+	  memory[memory[run_now_]] = memory[run_now_+1];
+	  run_now_++;
+	  break;
+	case command::COPY_LMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] = memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::COPY_LRMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] = memory[run_now_+1];
+	  run_now_++;
+	  break;
+	  
+	case command::CALL_FUN:
+	  run_now_++;
+	  if (memory[run_now_] < MMCODE_MAX_FUN)
+	    {
+	      funs_[memory[run_now_]](*this);
+	    }
+	  break;
+	case command::GOTO_TAG:
+	  run_now_++;
+	  run_now_ = memory[run_now_];
+	  jumping = true;
+	  break;
+	case command::NAME_TAG:
+	  // ignore
+	  break;
+	  
+	case command::ADDT_MEM:
+	  run_now_++;
+	  memory[memory[run_now_]] += memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::ADDT_RMEM:
+	  run_now_++;
+	  memory[memory[run_now_]] += memory[run_now_+1];
+	  run_now_++;
+	  break;
+	case command::ADDT_LMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] += memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::ADDT_LRMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] += memory[run_now_+1];
+	  run_now_++;
+	  break;
+	  
+	case command::SUBT_MEM:
+	  run_now_++;
+	  memory[memory[run_now_]] -= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::SUBT_RMEM:
+	  run_now_++;
+	  memory[memory[run_now_]] -= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	case command::SUBT_LMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] -= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::SUBT_LRMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] -= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	  
+	case command::MULT_MEM:
+	  run_now_++;
+	  memory[memory[run_now_]] *= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::MULT_RMEM:
+	  run_now_++;
+	  memory[memory[run_now_]] *= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	case command::MULT_LMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] *= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::MULT_LRMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] *= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	  
+	case command::DIVT_MEM:
+	  run_now_++;
+	  if (memory[memory[run_now_+1]] == 0)
+	    {
+	      error_print("Division by zero!", -1);
+	    }
+	  memory[memory[run_now_]] /= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::DIVT_RMEM:
+	  run_now_++;
+	  if (memory[run_now_+1] == 0)
+	    {
+	      error_print("Division by zero!", -1);
+	    }
+	  memory[memory[run_now_]] /= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	case command::DIVT_LMEM:
+	  run_now_++;
+	  if (memory[memory[run_now_+1]] == 0)
+	    {
+	      error_print("Division by zero!", -1);
+	    }
+	  memory[memory[memory[run_now_]]] /= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::DIVT_LRMEM:
+	  run_now_++;
+	  if (memory[run_now_+1] == 0)
+	    {
+	      error_print("Division by zero!", -1);
+	    }
+	  memory[memory[memory[run_now_]]] /= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	  
+	case command::SHRT_MEM:
+	  run_now_++;
+	  memory[memory[run_now_]] >>= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::SHRT_RMEM:
+	  run_now_++;
+	  memory[memory[run_now_]] >>= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	case command::SHRT_LMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] >>= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::SHRT_LRMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] >>= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	  
+	case command::SHLT_MEM:
+	  run_now_++;
+	  memory[memory[run_now_]] <<= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::SHLT_RMEM:
+	  run_now_++;
+	  memory[memory[run_now_]] <<= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	case command::SHLT_LMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] <<= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::SHLT_LRMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] <<= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	  
+	case command::ANDT_MEM:
+	  run_now_++;
+	  memory[memory[run_now_]] &= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::ANDT_RMEM:
+	  run_now_++;
+	  memory[memory[run_now_]] &= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	case command::ANDT_LMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] &= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::ANDT_LRMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] &= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	  
+	case command::AORT_MEM:
+	  run_now_++;
+	  memory[memory[run_now_]] |= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::AORT_RMEM:
+	  run_now_++;
+	  memory[memory[run_now_]] |= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	case command::AORT_LMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] |= memory[memory[run_now_+1]];
+	  run_now_++;
+	  break;
+	case command::AORT_LRMEM:
+	  run_now_++;
+	  memory[memory[memory[run_now_]]] |= memory[run_now_+1];
+	  run_now_++;
+	  break;
+	  
+	case command::CMPT_MEM:
+	  run_now_++;
+	  if (memory[memory[run_now_]] == memory[memory[run_now_+1]])
+	    flag_zero = true;
+	  else
+	    flag_zero = false;
+	  if (memory[memory[run_now_]] < memory[memory[run_now_+1]])
+	    flag_borr = true;
+	  else
+	    flag_borr = false;
+	  run_now_++;
+	  break;
+	case command::CMPT_RMEM:
+	  run_now_++;
+	  if (memory[memory[run_now_]] == memory[run_now_+1])
+	    flag_zero = true;
+	  else
+	    flag_zero = false;
+	  if (memory[memory[run_now_]] < memory[run_now_+1])
+	    flag_borr = true;
+	  else
+	    flag_borr = false;
+	  run_now_++;
+	  break;
+	case command::CMPT_LMEM:
+	  run_now_++;
+	  if (memory[memory[memory[run_now_]]] == memory[memory[run_now_+1]])
+	    flag_zero = true;
+	  else
+	    flag_zero = false;
+	  if (memory[memory[memory[run_now_]]] < memory[memory[run_now_+1]])
+	    flag_borr = true;
+	  else
+	    flag_borr = false;
+	  run_now_++;
+	  break;
+	case command::CMPT_LRMEM:
+	  run_now_++;
+	  if (memory[memory[memory[run_now_]]] == memory[run_now_+1])
+	    flag_zero = true;
+	  else
+	    flag_zero = false;
+	  if (memory[memory[memory[run_now_]]] < memory[run_now_+1])
+	    flag_borr = true;
+	  else
+	    flag_borr = false;
+	  run_now_++;
+	  break;
+	  
+	case command::JUMP_CMP:
+	  run_now_++;
+	  
+	  switch (memory[run_now_])
+	    {
+	    case 0:
+	      if (flag_zero)
+		{
+		  run_now_ = memory[run_now_+1];
+		  jumped = true;
+		}
+	      break;
+	    case 1:
+	      if (!flag_zero)
+		{
+		  run_now_ = memory[run_now_+1];
+		  jumped = true;
+		}
+	      break;
+	    case 2:
+	      if (flag_borr)
+		{
+		  run_now_ = memory[run_now_+1];
+		  jumped = true;
+		}
+	      break;
+	    case 3:
+	      if (!flag_borr && !flag_zero)
+		{
+		  run_now_ = memory[run_now_+1];
+		  jumped = true;
+		}
+	      break;
+	    case 4:
+	      if (flag_borr || flag_zero)
+		{
+		  run_now_ = memory[run_now_+1];
+		  jumped = true;
+		}
+	      break;
+	    case 5:
+	      if (!flag_borr)
+		{
+		  run_now_ = memory[run_now_+1];
+		  jumped = true;
+		}
+	      break;
+	    }
+	  if (jumped)
+	    {
+	      jumping = true;
+	      jumped = false;
+	    }
+	  else
+	    {
+	      run_now_++;
+	    }
+	  break;
+	default:
+	  break;
+	}
+      if (!jumping)  
+	run_now_++;
+      else
+	jumping = false;
+    }
+}

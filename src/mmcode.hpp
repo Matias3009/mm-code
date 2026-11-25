@@ -1,99 +1,38 @@
 #pragma once
 
 #include <fstream>
+#include <charconv>
+#include <cstddef>
+#include <fstream>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <type_traits>
 #include <vector>
 #include <iostream>
 #include <unordered_map>
-#include <utility>
+#include <array>
 
-#define MAX_CHAR_LINE 256
-#define CHAR_DELIM '\n'
 #define CHAR_SPACE " \t\n\r\f\v"
-#define MMCODE_COMMENT_CHAR '#'
-#define MMCODE_MAX_FUN 20
 
-enum class command
-  {
-    COPY_MEM,
-    COPY_RMEM,
-    COPY_LMEM,
-    COPY_LRMEM,
-    
-    GOTO_TAG,
-    NAME_TAG,
-    
-    CALL_FUN,
-    
-    ADDT_MEM,
-    ADDT_RMEM,
-    ADDT_LMEM,
-    ADDT_LRMEM,
-    
-    SUBT_MEM,
-    SUBT_RMEM,
-    SUBT_LMEM,
-    SUBT_LRMEM,
-    
-    MULT_MEM,
-    MULT_RMEM,
-    MULT_LMEM,
-    MULT_LRMEM,
-    
-    DIVT_MEM,
-    DIVT_RMEM,
-    DIVT_LMEM,
-    DIVT_LRMEM,
-    
-    SHRT_MEM,
-    SHRT_RMEM,
-    SHRT_LMEM,
-    SHRT_LRMEM,
-    
-    SHLT_MEM,
-    SHLT_RMEM,
-    SHLT_LMEM,
-    SHLT_LRMEM,
-    
-    ANDT_MEM,
-    ANDT_RMEM,
-    ANDT_LMEM,
-    ANDT_LRMEM,
-    
-    AORT_MEM,
-    AORT_RMEM,
-    AORT_LMEM,
-    AORT_LRMEM,
+constexpr int MAX_CHAR_LINE = 256;
+constexpr char  MMCODE_COMMENT_CHAR = '#';
 
-    CMPT_MEM,
-    CMPT_RMEM,
-    CMPT_LMEM,
-    CMPT_LRMEM,
+enum class op : int {MOV, ADD, SUB, MUL, DIV, SHL, SHR, AND, AOR, CMP, COUNT};
+constexpr int MODE_R = 1;
+constexpr int MODE_L = 2;
+constexpr int BINARY_END = static_cast<int>(op::COUNT)*4;
 
-    JUMP_CMP,
-    
-    ERROR
-  };
-  
-template<typename T>
-struct memory_bind //to_delete
-{
-  long address;
-  T* real_addr;    
-};
+enum special_op : int {GOTO_TAG = BINARY_END, JUMP_CMP};
+enum cond : int {EQ, NE, LT, GT, LE, GE};
 
-struct code_line
-{
-  command com_;
-  std::size_t arg1;
-  std::size_t arg2;
-};
 
 template <typename T, std::size_t N>
 class mmcode
 {
+  static_assert(std::is_integral_v<T>, "T must be an integral type!");
+  
 public:
-    
   // ()
   // Create an mmcode object.
   mmcode();
@@ -107,31 +46,34 @@ public:
   // "compiles" it.
   bool initialize(std::string filename);
 
-  void run_code();
+  bool run_code();
 
+  template <typename I>
+  T& at(I addr);
+  
 private:
   bool is_loaded;
-  bool is_initialized;
 
-  std::size_t start_ = 0;
+  bool flag_zero = false;
+  bool flag_borr = false;
+
   std::size_t now_ = 0;
-  std::size_t run_now_ = 0;
   std::size_t end_ = 0;
+  
+  std::size_t start_ = 0;
+  std::size_t run_now_ = 0;
   std::size_t start_call_args_ = 100;
 
-  std::array<void (*)(mmcode<T,N>&), MMCODE_MAX_FUN> funs_;
+  std::array<void (*)(mmcode<T,N>&), 20> funs_;
   
   std::unordered_map<std::string, std::string> var_names;
   std::unordered_map<std::string, std::size_t> tag_names;
-  std::unordered_map<std::string, std::vector<std::size_t>> blind_tags; 
+  std::unordered_map<std::string, std::vector<std::size_t>> blind_tags;
+  
   // (stream_file)
   // Converts the text to objects.
   bool compile(std::ifstream* stream);
-
-  // (char_line, code_line*)
-  // Convert the line to a code_line struct.
-  bool convert_line(char line[MAX_CHAR_LINE], code_line& code);
-
+  
   // (string*)
   // Removes whitespaces in front and back of the string.
   void trim(std::string* str);
@@ -140,45 +82,33 @@ private:
   // Separates by spaces.
   void separator(const std::string& str, std::vector<std::string>& vec);
 
-  // (string&)
-  // returns true if the command is a valid one.
-  bool type_command(const std::string& str);
+  bool convert_line(char line[MAX_CHAR_LINE], int line_c);
 
   // (string, line)
   // Display error in the specific line
-  void error_print(std::string, int line);
+  inline bool error_print(std::string, int line);
 
   // (string)
   // Changes the variable names with the address
   bool var_bind(std::vector<std::string>& vec);
 
-  void handle_tags();
+  bool handle_tags();
   
   bool is_number(std::string g);
   
-  void to_memory(std::vector<std::string>& vec);
+  bool parse_n(std::string_view s, T& out, int line);
 
-  std::array<const char*, 20> defined_coms =
-    {"mov",
-     "add",
-     "sub",
-     "mul",
-     "div",
-     "shl",
-     "shr",
-     "and",
-     "aor",
-     "cmp",
-     "cll",
-     "tag",
-     "jmp",
-     "je",
-     "jne",
-     "jg",
-     "jge",
-     "jl",
-     "jle",
-     "res"};
+  bool mem_w(T value, int line);
+
+  bool mem_wdest(const std::string& tag, int line);
+  
+  bool mem_wbinaries(op base, std::string_view dst, std::string_view src, int line);
+  
+  bool to_memory(std::vector<std::string>& vec, int line);
+
+  inline void arith(op o, T& dst, const T& src);
+
+  bool cmp_res(cond c) const;
 };
   
 
