@@ -1,4 +1,5 @@
 build/
 *~
-~.o
+*.o
 objects/
+embedded/program.h
