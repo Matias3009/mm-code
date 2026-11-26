@@ -1,10 +1,5 @@
 # Bubble sort of 8 numbers at 600..607.
-<<<<<<< HEAD
-# mmcode can WRITE through a pointer (*[p]) but not READ through one,
-# so it uses the native function "load" (arg0 = memory[arg0]).
-=======
 # Reads and writes through pointers: *[p] works as source and destination.
->>>>>>> 394d6b2 (Heavy AI optimization!)
 res n   500
 res i   501
 res j   502
@@ -39,17 +34,8 @@ mov [pj] $600       # pj = &arr[j], pk = &arr[j+1]
 add [pj] [j]
 mov [pk] [pj]
 add [pk] $1
-<<<<<<< HEAD
-mov [arg0] [pj]     # a = arr[j]
-cll load
-mov [a] [arg0]
-mov [arg0] [pk]     # b = arr[j+1]
-cll load
-mov [b] [arg0]
-=======
 mov [a] *[pj]       # a = arr[j]
 mov [b] *[pk]       # b = arr[j+1]
->>>>>>> 394d6b2 (Heavy AI optimization!)
 cmp [a] [b]
 jle no_swap
 mov *[pj] [b]       # swap

@@ -561,4 +561,4 @@ extern "C" void app_main()
 - Compile and measure on a real ESP32 (Xtensa) board.
 - `ja`/`jb` (unsigned comparisons) and `push`/`pop` for a data stack.
 - Superinstructions for frequent pairs (e.g. `mov` + `mul`).
-- `src/run_code.bak` was left untouched (it's the user's old backup file).
+- `src/run_code.bak` (an old backup of the first `run_code`) is no longer in the repository.
