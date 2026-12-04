@@ -6,7 +6,7 @@
 [project]
 name = mm-code
 version = 0.1.1
-description =
+description = light VM and mmcode (own ASM language name) interpreter
 template =
 
 [build]
@@ -46,6 +46,10 @@ use =
 [debug]
 debugger = gdb
 args =
+program = bin/mm-code-debug
+run_args = ./examples/03_fibonacci.mm -t
+cwd =
+env =
 
 [profile]
 tool = perf

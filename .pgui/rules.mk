@@ -8,7 +8,7 @@
 #  make profile    -O2 -g + frame pointers (for perf), into bin/<target>-profile
 #  make test       build and run every $(TESTS_DIR)/*.c/*.cpp as its own program
 #  make deps       fetch the vendored libraries (git clone)
-#  make compdb     write compile_commands.json with bear (clangd, call graph)
+#  make compdb     write compile_commands.json (clangd): bear, or project-gui
 #  make info       print the effective variables
 #  make clean      remove the build outputs
 #  make help       this list (and the targets documented in the main Makefile)
@@ -241,9 +241,16 @@ test: $(TEST_BINS)
 	@if [ -z "$(TEST_BINS)" ]; then echo "no tests: put programs in $(TESTS_DIR)/"; fi
 	@for t in $(TEST_BINS); do echo "== $$t"; ./$$t || exit 1; done
 
+# compile_commands.json for clangd: recorded by bear from a full build, or
+# (without bear) written by project-gui from these rules' flags
 compdb:
-	@command -v bear >/dev/null 2>&1 || { echo "bear is not installed (Debian: apt install bear, Gentoo: emerge dev-build/bear)"; exit 1; }
-	bear --output compile_commands.json -- $(MAKE) --no-print-directory -B all
+	@if command -v bear >/dev/null 2>&1; then \
+	    bear --output compile_commands.json -- $(MAKE) --no-print-directory -B all; \
+	elif command -v project-gui >/dev/null 2>&1; then \
+	    project-gui compdb .; \
+	else \
+	    echo "needs bear (Debian: apt install bear, Gentoo: emerge dev-build/bear) or project-gui"; exit 1; \
+	fi
 
 info:
 	@echo "NAME=$(NAME) VERSION=$(VERSION) KIND=$(KIND) TARGET=$(TARGET)"
