@@ -24,7 +24,7 @@ all: $(BUILD)mmcode_test
 $(BUILD)mmcode_test: $(OBJ) | $(BUILD)
 	$(CXX) $(OBJ) $(LDFLAGS) -o $@
 
-$(SOB)main.o: $(SRC)main.cpp $(SRC)mmcode.hpp $(SRC)mmcode_defs.hpp | $(SOB)
+$(SOB)main.o: $(SRC)main.cpp $(SRC)mmcode.hpp | $(SOB)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(BUILD) $(SOB):

@@ -1,0 +1,5 @@
+# gdbinit for this project, used by the (future) debugger module:
+#   gdb -x .pgui/debug/gdbinit ./bin/<target>-debug
+set print pretty on
+set pagination off
+set confirm off

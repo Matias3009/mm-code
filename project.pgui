@@ -1,0 +1,55 @@
+# project.pgui -- project manifest, managed by project-gui.
+# Plain INI: safe to edit by hand while project-gui does not have the
+# project open. After editing, run `project-gui regen .` (or reopen it)
+# to rewrite .pgui/config.mk and .pgui/rules.mk.
+
+[project]
+name = mm-code
+version = 0.1.1
+description =
+template =
+
+[build]
+language = c++
+toolchain = gcc
+kind = executable
+target = mm-code
+c_std = c17
+cxx_std = c++20
+warnings = -Wall -Wextra -Wpedantic -Wshadow
+optimize = -O2 -g
+debug_optimize = -O0 -g3
+sanitizers = address,undefined
+profile_optimize = -O2 -g -fno-omit-frame-pointer
+defines =
+cppflags =
+cflags =
+cxxflags =
+ldflags =
+ldlibs =
+run_args =
+
+[dirs]
+src = src
+include =
+build = build
+bin = bin
+lib = lib
+examples =
+tests = tests
+extra =
+include_extra =
+
+[libraries]
+use =
+
+[debug]
+debugger = gdb
+args =
+
+[profile]
+tool = perf
+frequency = 999
+
+[analysis]
+callgraph_backend = clang

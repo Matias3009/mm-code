@@ -3,3 +3,14 @@ build/
 *.o
 objects/
 embedded/program.h
+AI_OPTIM.md
+
+# >>> project-gui (managed block: regenerated, edit outside it)
+/build/
+/bin/
+/compile_commands.json
+/MINIDOC.md
+/.pgui/analysis/
+/.pgui/profile/
+perf.data*
+# <<< project-gui
