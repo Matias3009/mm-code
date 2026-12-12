@@ -1,7 +1,0 @@
-build/
-*~
-*.o
-objects/
-embedded/program.h
-__pycache__/
-*.pyc
